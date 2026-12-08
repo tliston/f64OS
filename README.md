@@ -23,6 +23,7 @@ A 64-bit, bootable, preemptively multitasking kernel that loads and runs my 64-b
 * NEW: includes an Atari 800/XL/XE emulator in x86-64 assembly (no C), loaded by Forth (`atari.f`). It runs cartridges, XEX, ATR and CAS files. It uses the Atari ROMs if you supply them. If you do not supply them, it uses the free AltirraOS and Altirra BASIC ROMs that are in the repository. Two free games, Scorch and KRET - The Mole, are also in the repository. See [atari/README.md](atari/README.md).
 * Includes a Forth-based 64-bit x86-64 assembler (`asm.f`), loadable via `INCLUDE`, capable of assembling inline native words or standalone flat binaries executed via `CALL-NATIVE`. See [ASM_F.md](ASM_F.md) for more information.
 * Includes f64 BASIC V2, a Commodore 64 BASIC V2 interpreter written in Forth, with a C64 screen in VGA mode 13h. It runs the Thatcher program (`thatcher_c64.txt`). See [BASIC.md](BASIC.md).
+* While a Forth-based Commodore BASIC V2 interpreter is cool, why not emulate an entire C64? Yep, using CALL-NATIVE we have an emulated C64 running in f64OS! See [C64.md](C64.md).
 * Includes a Forth-based Z-Machine interpreter (v1-v5, v7-v8) for Interactive Fiction (IF) games (ex. Zork).
 * NEW: f64OS now has a minimal TCP/IP stack. See [NET_F.md](NET_F.md) for additional details.
 * NEW: remote.f leverages the TCP/IP stack to provide TELNETD / NET-RECV / NET-SEND / HTTP-FETCH. See [REMOTE_F.md](REMOTE_F.md) for more information.

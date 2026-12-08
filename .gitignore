@@ -34,3 +34,14 @@ disk_files/atari/cas/
 disk_files/atari/xex/
 disk_files/atari/atr/
 disk_files/atari/cat/
+
+# Commodore 64 emulator: build outputs, VICE reference tree, copyrighted ROMs, and disk images
+c64/build/
+disk_files/c64/c64.bin
+disk_files/c64/roms/
+disk_files/c64/*.d64
+disk_files/c64/*.D64
+disk_files/c64/*.prg
+disk_files/c64/*.PRG
+disk_files/c64/*.tap
+disk_files/c64/*.TAP
