@@ -1826,7 +1826,7 @@ ROOT-LBA VALUE CWD-LBA                 ( Current directory LBA )
 
 0 VALUE CHK-LBA
 
-: DIR-EMPTY? (lba -- flag)
+: DIR-EMPTY? ( lba -- flag )
     TO CHK-LBA
     0
     4 0 DO
@@ -2096,6 +2096,37 @@ ROOT-LBA VALUE CWD-LBA                 ( Current directory LBA )
     INTERPRET
 ;
 
+0 VALUE TSC-PER-US
+0 VALUE TSC-T0
+
+: CALIBRATE-TSC ( -- )
+    GET-TICKS BEGIN DUP GET-TICKS = WHILE REPEAT DROP   \ align to a 1 ms edge
+    GET-TICKS 100 +                                     \ 100 ms = 100,000 us
+    RDTSC TO TSC-T0
+    BEGIN DUP GET-TICKS > WHILE REPEAT DROP
+    RDTSC TSC-T0 - 100000 / TO TSC-PER-US
+    TSC-PER-US U. ." cycles/us (" TSC-PER-US U. ." MHz)" CR
+;
+
+0 VALUE TIME-XT
+
+: TIME ( ... "word" -- ... )
+    WORD FIND DUP 0= IF
+        DROP ." Word not found" CR EXIT
+    THEN
+    >CFA TO TIME-XT
+    RDTSC >R
+    TIME-XT EXECUTE
+    RDTSC R> -
+    ." Elapsed: " DUP U. ." cycles"
+    TSC-PER-US ?DUP IF
+        / ."  (" DUP U. ." us / " 1000 / U. ." ms)"
+    ELSE
+        DROP
+    THEN
+    CR
+;
+
 (
     WELCOME MESSAGE ----------------------------------------------------------------------
 
@@ -2104,6 +2135,7 @@ ROOT-LBA VALUE CWD-LBA                 ( Current directory LBA )
 : WELCOME
     S" TEST-MODE" FIND NOT IF
         ." f64 version " VERSION . CR
+        ." Calibrating TSC: " CALIBRATE-TSC
         UNUSED . ." cells remaining" CR
         ['] REPL-STEP S" QUIT" FIND >DFA 16 + !
     THEN

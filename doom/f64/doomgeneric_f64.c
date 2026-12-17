@@ -4,8 +4,7 @@
  * Video:    VGA mode 13h (320x200, 256 colors), the native DOOM size.
  *           The text mode state (registers, font, screen, palette) is
  *           saved at start and put back at exit.
- * Timer:    the PIT runs at 1000 Hz while DOOM runs, so one kernel tick
- *           is one millisecond. The BIOS rate (18.2 Hz) comes back at exit.
+ * Timer:    the PIT runs at 1000 Hz so one kernel tick is one millisecond.
  * Keyboard: raw set-1 scancodes from the kernel scancode ring.
  */
 #include <stdint.h>
@@ -193,17 +192,6 @@ static void vga_graphics_mode(void)
         VGA_GRAPHICS[i] = 0;
     in_graphics = 1;
     f64_console_graphics(1);
-}
-
-/* ---- PIT ------------------------------------------------------------ */
-
-static void pit_set_hz(unsigned hz)
-{
-    unsigned divisor = hz ? 1193182 / hz : 0;   /* 0 means 65536 */
-
-    outb(0x43, 0x36);                           /* channel 0, mode 3 */
-    outb(0x40, divisor & 0xFF);
-    outb(0x40, (divisor >> 8) & 0xFF);
 }
 
 /* ---- Keyboard -------------------------------------------------------- */
@@ -572,7 +560,6 @@ void f64_platform_start(void)
     in_graphics = 0;
     f64_console_clear();
 
-    pit_set_hz(1000);
     start_ticks = *f64_boot->ksvc->ticks;
     scan_rpos = *f64_boot->ksvc->scan_wpos;
     mouse_start();
@@ -584,7 +571,6 @@ void f64_platform_stop(void)
 
     f64_sound_shutdown();
     mouse_stop();
-    pit_set_hz(0);
     vga_text_mode();
     for (i = 0; i < TEXT_BYTES; i++)
         VGA_TEXT[i] = saved_text[i];

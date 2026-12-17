@@ -77,6 +77,13 @@ Kernel:
 
     mov qword [abs active_task_slot], 0
     mov rsp, [abs TS0 + TS.rsp]
+    ; Set PIT channel 0 to 1,000 Hz (divisor 1193 = 0x04A9)
+    mov al, 0x36        ; PIT channel 0, lobyte/hibyte, mode 3 (square wave)
+    out 0x43, al
+    mov al, 0xA9        ; 1193 & 0xFF  (1193182 / 1000)
+    out 0x40, al
+    mov al, 0x04        ; 1193 >> 8
+    out 0x40, al
     sti
 Task0:
     ; This is a "sorta" task... We're just getting the Forth implementation running

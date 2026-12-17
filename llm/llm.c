@@ -1279,8 +1279,8 @@ const char *f64_main(struct llm_boot *boot)
         uint64_t dt_ticks = (*g_ksvc->ticks) - t_start;
         if (dt_ticks == 0) dt_ticks = 1;
         /* PIT runs at 18.2065 Hz (~54.925 ms/tick) */
-        int64_t tenths_sec = (int64_t)((dt_ticks * 10000ULL) / 18207ULL);
-        int64_t tok_s_tenths = (int64_t)(((uint64_t)pos * 182065ULL) / (dt_ticks * 1000ULL));
+        int64_t tenths_sec = (int64_t)((dt_ticks * 10000ULL) / 1000000ULL);
+        int64_t tok_s_tenths = (int64_t)(((uint64_t)pos * 10000000ULL) / (dt_ticks * 1000ULL));
 
         vga_putc('\n');
         g_attr = aborted ? ATTR_RED : ATTR_GREEN;

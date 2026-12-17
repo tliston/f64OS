@@ -337,23 +337,7 @@ vga_graphics:
 
 ; ---- PIT -----------------------------------------------------------------------------
 
-pit_set_hz:                     ; ecx = Hz, 0 = BIOS rate
-    xor eax, eax
-    test ecx, ecx
-    jz .set
-    mov eax, 1193182
-    xor edx, edx
-    div ecx
-.set:
-    mov ecx, eax
-    OUTB 0x43, 0x36
-    mov al, cl
-    out 0x40, al
-    mov al, ch
-    out 0x40, al
-    ret
-
-ticks_ms:                       ; rax = kernel ticks (1 ms each while we run)
+ticks_ms:                       ; rax = kernel ticks (1 ms each)
     mov rax, [ksvc]
     mov rax, [rax + KSVC_TICKS]
     mov rax, [rax]
@@ -932,8 +916,6 @@ atari_main:
 
     call vga_save_text
     call vga_graphics
-    mov ecx, 1000
-    call pit_set_hz
     call keyboard_flush
     call sb_init
     call ticks_ms
@@ -1010,8 +992,6 @@ atari_main:
 
 .exit:
     call sb_shutdown
-    xor ecx, ecx
-    call pit_set_hz
     call vga_restore_text
     call keyboard_flush
     xor eax, eax

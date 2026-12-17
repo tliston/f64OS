@@ -266,13 +266,13 @@ static void vga_restore_text(void) {
 }
 
 /* ---- PIT 1000 Hz timer ------------------------------------------------- */
-
-static void pit_set_hz(unsigned hz) {
-    unsigned div = hz ? (1193182u / hz) : 0;
-    outb(0x43, 0x36);
-    outb(0x40, (uint8_t)(div & 0xFF));
-    outb(0x40, (uint8_t)((div >> 8) & 0xFF));
-}
+//
+//static void pit_set_hz(unsigned hz) {
+//    unsigned div = hz ? (1193182u / hz) : 0;
+//    outb(0x43, 0x36);
+//    outb(0x40, (uint8_t)(div & 0xFF));
+//    outb(0x40, (uint8_t)((div >> 8) & 0xFF));
+//}
 
 /* ---- Sound Blaster 16 (22050 Hz, 8-bit unsigned stereo auto-init DMA) -- */
 
@@ -737,7 +737,7 @@ const char *f64_main(struct f64_c64_boot *boot) {
 
     /* Start video, 1000 Hz PIT, and Sound Blaster 16 */
     vga_enter_mode13h();
-    pit_set_hz(1000);
+//    pit_set_hz(1000);
     sb_muted = 0;
     if (!(boot->flags & C64_FLAG_QUIET)) {
         sb_init(boot->dma_buf);
@@ -965,7 +965,7 @@ const char *f64_main(struct f64_c64_boot *boot) {
 
     /* Clean shutdown and restore f64OS state */
     sb_shutdown();
-    pit_set_hz(0); /* restore BIOS 18.2 Hz */
+//    pit_set_hz(0); /* restore BIOS 18.2 Hz */
     vga_restore_text();
     /* Drain Forth ASCII keyboard ring so keys typed in C64 don't spill into Forth */
     *k->kbd_rpos = *k->kbd_wpos;

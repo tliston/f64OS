@@ -1740,6 +1740,20 @@ native_saved_r15 dq 0
 defconst "EMIT-CAP", EMIT_CAP, emit_cap
 defconst "EMIT-LEN", EMIT_LEN, emit_len
 
+; get the value for clock ticks
+defcode "GET-TICKS", GET_TICKS
+        mov rax, [abs systimer_ticks]
+        push rax
+        NEXT
+
+; a very high resolution timer...
+defcode "RDTSC", RDTSC
+    rdtsc
+    shl rdx, 32
+    or rax, rdx
+    push rax
+    NEXT
+
 ; ----------------------------------------------
 ; NOTE: ALWAYS ADD CODE HERE!!!
 ;-----------------------------------------------

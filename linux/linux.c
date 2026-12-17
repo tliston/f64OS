@@ -20,7 +20,7 @@ extern char __bss_start[], __bss_end[];
 
 struct f64_ksvc {
     uint64_t          version;
-    volatile uint64_t *ticks;      /* PIT 18.2065 Hz ticks since boot */
+    volatile uint64_t *ticks;      /* PIT 1000 Hz ticks since boot */
     volatile uint8_t  *scan_ring;
     volatile uint8_t  *scan_wpos;
     volatile uint8_t  *kbd_wpos;
@@ -493,14 +493,14 @@ const char *f64_main(struct linux_boot *boot)
     g_fg = 7; g_bold = 0;
     vga_puts("Tip: type 'poweroff' or press HOME to return to f64OS (PgUp = Ctrl+C)\n\n");
 
-    uint64_t cur_us = (*g_ksvc->ticks) * 54925ULL;
+    uint64_t cur_us = (*g_ksvc->ticks) * 1000ULL;
 
     for (;;) {
         kbd_pump();
         if (g_exit_requested)
             break;
 
-        uint64_t pit_us = (*g_ksvc->ticks) * 54925ULL;
+        uint64_t pit_us = (*g_ksvc->ticks) * 1000ULL;
         uint32_t elapsed_us;
         if (pit_us > cur_us) {
             elapsed_us = (uint32_t)(pit_us - cur_us);
