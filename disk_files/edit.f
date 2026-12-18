@@ -316,7 +316,7 @@ ROOT-LBA VALUE ED-DIR-LBA
         S" " ED-MSG
         DUP 27 = IF
             DROP CLS
-            ." Exited. FE:resume SAVE:save ED-UNLOAD:unload" CR
+            ." Exited. FE:resume SAVE:save EDIT-UNLOAD:unload" CR
             EXIT
         THEN
         DUP 9 = IF

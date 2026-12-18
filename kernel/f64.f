@@ -1792,6 +1792,11 @@ ROOT-LBA VALUE CWD-LBA                 ( Current directory LBA )
     INC-BUF INC-SIZE + BUFFTOP !
 ;
 
+( An alias for INCLUDE, because I keep making that mistake... )
+: LOAD ( "filename" -- )
+    INCLUDE
+;
+
 : SAVE-DIR ( -- )
     4 0 DO
         CWD-LBA I +
