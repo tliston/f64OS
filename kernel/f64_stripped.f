@@ -1272,6 +1272,7 @@ S" TEST-MODE" FIND NOT IF
 ." f64 version " VERSION . CR
 ." Calibrating TSC: " CALIBRATE-TSC
 UNUSED . ." cells remaining" CR
+." Use BYE to exit" CR
 ['] REPL-STEP S" QUIT" FIND >DFA 16 + !
 THEN
 ;
