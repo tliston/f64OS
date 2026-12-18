@@ -78,13 +78,37 @@ DECIMAL
     ." DOOM unloaded (" UNUSED . ." cells free)" CR
 ;
 
-: DOOM ( -- )
-    FIND-WAD
+64 ALLOT CONSTANT WAD-BUF
+0 VALUE WAD-DIR
+
+( Resolve path to a WAD entry; stores basename in WAD-BUF and dir in WAD-DIR )
+: DOOM-FIND-WAD ( addr len -- de | 0 )
+    ENTER-PATH-DIR NOT IF 2DROP 0 EXIT THEN
+    DUP 0= IF 2DROP ORIG-CWD TO CWD-LBA 0 EXIT THEN
+    DUP 63 > IF DROP 63 THEN
+    2DUP WAD-BUF SWAP CMOVE
+    WAD-BUF OVER TO WAD-LEN TO WAD-NAME
+    CWD-LBA TO WAD-DIR
+    FIND-ENTRY
+    ORIG-CWD TO CWD-LBA
+;
+
+( Shared launcher once WAD-DE, WAD-NAME, WAD-LEN, and WAD-DIR are set )
+: DOOM-START ( -- )
     WAD-DE 0= IF
-        ." No IWAD found. Put doom1.wad or freedoom1.wad in this directory." CR
-        EXIT
+        ." IWAD not found." CR EXIT
+    THEN
+    WAD-DE DE-DIR? IF
+        ." Is a directory." CR EXIT
     THEN
     S" doom.bin" FIND-ENTRY ?DUP 0= IF
+        S" /doom/doom.bin" ENTER-PATH-DIR IF
+            FIND-ENTRY ORIG-CWD TO CWD-LBA
+        ELSE
+            2DROP 0
+        THEN
+    THEN
+    ?DUP 0= IF
         ." doom.bin not found. Build it with: make -C doom" CR
         EXIT
     THEN
@@ -103,7 +127,7 @@ DECIMAL
     HEAP-END           7 BOOT!
     DOOM-LIMIT         8 BOOT!
     DMA-BASE           9 BOOT!
-    CWD-LBA           10 BOOT!     ( savegames go in this directory )
+    WAD-DIR           10 BOOT!     ( savegames and config go in WAD directory )
 
     DOOM-BOOT DOOM-BASE DOOM-STACK CALL-NATIVE
     ?DUP IF
@@ -111,4 +135,19 @@ DECIMAL
     THEN
 ;
 
-." DOOM loader ready. Type DOOM to play." CR
+: DOOM ( -- )
+    CWD-LBA TO WAD-DIR
+    FIND-WAD
+    WAD-DE 0= IF
+        ." No IWAD found. Put doom1.wad or freedoom1.wad in this directory." CR
+        EXIT
+    THEN
+    DOOM-START
+;
+
+: DOOM-LOAD ( "path" -- )
+    WORD DOOM-FIND-WAD TO WAD-DE
+    DOOM-START
+;
+
+." DOOM loader ready. Type DOOM or DOOM-LOAD <wadfile> to play." CR
