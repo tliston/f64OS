@@ -28,6 +28,13 @@ Kernel_services:
 topline_message dw 80
 db 'Stack:    Cells:             f64 Bare-Metal OS v1.0    Ticks:                   '
 
+; Classic Holly twinkling light colors on the dark-green status bar
+xmas_light_colors:
+    db (VGA_COLOR_GREEN << 4) | VGA_COLOR_LIGHT_RED
+    db (VGA_COLOR_GREEN << 4) | VGA_COLOR_LIGHT_BROWN
+    db (VGA_COLOR_GREEN << 4) | VGA_COLOR_WHITE
+    db (VGA_COLOR_GREEN << 4) | VGA_COLOR_LIGHT_GREEN
+
 ;---Code------------------------------------------------------------------------
 ; this is the start of our 64-bit kernel
 Kernel:
@@ -92,24 +99,50 @@ Task0:
     jmp f64_start
 
 Task1:
-    ; print on the top line
-    mov ah, (VGA_COLOR_RED << 4) | VGA_COLOR_LIGHT_BROWN
+    ; Classic Holly status bar: snow-white labels on dark green
+    mov ah, (VGA_COLOR_GREEN << 4) | VGA_COLOR_WHITE
     mov r8, 1
     mov r9, 1
     mov rsi, topline_message
     call vga_print
 .loop:
-    mov ah, (VGA_COLOR_RED << 4) | VGA_COLOR_LIGHT_BROWN
+    ; Live counters in holly-berry bright red on dark green
+    mov ah, (VGA_COLOR_GREEN << 4) | VGA_COLOR_LIGHT_RED
     mov r8, 63    ; x = 63
     mov r9, 1     ; y = 1
     ; Print system timer ticks.
     mov r10, [abs systimer_ticks]
     call vga_print_hex
+    ; Twinkling '*' string of lights flanking the title (cols 26, 27 & 52, 53)
+    ; Phase advances every 512 ms (1,000 Hz PIT >> 9)
+    mov rcx, r10
+    shr rcx, 9
+    lea rsi, [abs xmas_light_colors]
+    mov al, '*'
+    mov rdx, rcx
+    and rdx, 3
+    mov ah, [rsi + rdx]
+    mov [abs VRAM + 26 * 2], ax
+    inc rcx
+    mov rdx, rcx
+    and rdx, 3
+    mov ah, [rsi + rdx]
+    mov [abs VRAM + 27 * 2], ax
+    inc rcx
+    mov rdx, rcx
+    and rdx, 3
+    mov ah, [rsi + rdx]
+    mov [abs VRAM + 52 * 2], ax
+    inc rcx
+    mov rdx, rcx
+    and rdx, 3
+    mov ah, [rsi + rdx]
+    mov [abs VRAM + 53 * 2], ax
     ; Print stack depth
     mov r10, [abs var_S0]
     sub r10, [abs cur_dsp]
     shr r10, 3                  ; Exact Forth Data Stack depth (0 when empty!)
-    mov ah, (VGA_COLOR_RED << 4) | VGA_COLOR_LIGHT_BROWN
+    mov ah, (VGA_COLOR_GREEN << 4) | VGA_COLOR_LIGHT_RED
     mov r8, 8   ; x = 8
     mov r9, 1    ; y = 1
     call vga_print_int
@@ -117,7 +150,7 @@ Task1:
     mov r10, F64_DATA_END
     sub r10, [abs var_HERE]
     shr r10, 3 ; (F64_DATA_END - HERE) / 8
-    mov ah, (VGA_COLOR_RED << 4) | VGA_COLOR_LIGHT_BROWN
+    mov ah, (VGA_COLOR_GREEN << 4) | VGA_COLOR_LIGHT_RED
     mov r8, 18   ; x = 18
     mov r9, 1    ; y = 1
     call vga_print_int
