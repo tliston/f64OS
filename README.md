@@ -25,5 +25,5 @@ A 64-bit, bootable, preemptively multitasking kernel that loads and runs my 64-b
 * Includes f64 BASIC V2, a Commodore 64 BASIC V2 interpreter written in Forth, with a C64 screen in VGA mode 13h. It runs the Thatcher program (`thatcher_c64.txt`). See [BASIC.md](BASIC.md).
 * While a Forth-based Commodore BASIC V2 interpreter is cool, why not emulate an entire C64? Yep, using CALL-NATIVE we have an emulated C64 running in f64OS! See [C64.md](C64.md).
 * Includes a Forth-based Z-Machine interpreter (v1-v5, v7-v8) for Interactive Fiction (IF) games (ex. Zork).
-* NEW: f64OS now has a minimal TCP/IP stack. See [NET_F.md](NET_F.md) for additional details.
-* NEW: remote.f leverages the TCP/IP stack to provide TELNETD / NET-RECV / NET-SEND / HTTP-FETCH. See [REMOTE_F.md](REMOTE_F.md) for more information.
+* The ultimate upgrade. f64OS now self-hosts. I've made a targeted assembler, loader, and build/flash tool that lets you edit, rebuild, and flash a new version of the OS to disk from within the f64 REPL. (LOAD src/loader.f, LOAD-FILE src/build.f, BUILD-OS, FLASH-OS, REBOOT). The full (pre-XMAS-MODE) OS code has been ported to the f64OS assembler syntax in the /src directory.
+* NEW: f64OS now has a minimal TCP/IP stack. See [NET_F.md](NET_F.md) for additional detail* NEW: remote.f leverages the TCP/IP stack to provide TELNETD / NET-RECV / NET-SEND / HTTP-FETCH. See [REMOTE_F.md](REMOTE_F.md) for more information.
