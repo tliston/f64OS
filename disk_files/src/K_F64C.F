@@ -222,7 +222,10 @@ DECIMAL
     BUFFER_SIZE ZERO,
 
     LBL: f64_bootstrap_start
-    EMBED-FORTH /src/F64.F
+    EMBED-FORTH /src/F64/F64_CORE.F
+    EMBED-FORTH /src/F64/F64_DEFS.F
+    EMBED-FORTH /src/F64/F64_FS1.F
+    EMBED-FORTH /src/F64/F64_FS2.F
     LBL: f64_bootstrap_end
 ;
 
