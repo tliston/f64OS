@@ -8,7 +8,7 @@ A 64-bit, bootable, preemptively multitasking kernel that loads and runs my 64-b
 </center>
 
 ## Overview
-* Forth is implemented with a minimal set of bootstrapping words in x64 assembly. The remainder of the language is written in Forth itself.
+* The OS boots to a Forth REPL, extended to provide OS-type functionality. Forth is implemented with a minimal set of bootstrapping words in x64 assembly. The remainder of the language is written in Forth itself.
 * Runs under QEMU.
 * Preemptively multitasking (w/Yield_task to allow for smoother operation...).
 * Status bar (implemented as a second task) shows stack depth and clock ticks.
@@ -20,10 +20,11 @@ A 64-bit, bootable, preemptively multitasking kernel that loads and runs my 64-b
 * You can edit any of the files and easily rebuild the os.bin filesystem.
 * You can edit the editor (edit.f) inside itself and redeploy immediately to see your changes.
 * Runs DOOM as a native 64-bit binary, loaded from the filesystem by Forth. See [doom/README.md](doom/README.md).
-* NEW: includes an Atari 800/XL/XE emulator in x86-64 assembly (no C), loaded by Forth (`atari.f`). It runs cartridges, XEX, ATR and CAS files. It uses the Atari ROMs if you supply them. If you do not supply them, it uses the free AltirraOS and Altirra BASIC ROMs that are in the repository. Two free games, Scorch and KRET - The Mole, are also in the repository. See [atari/README.md](atari/README.md).
-* Includes a Forth-based 64-bit x86-64 assembler (`asm.f`), loadable via `INCLUDE`, capable of assembling inline native words or standalone flat binaries executed via `CALL-NATIVE`. See [ASM_F.md](ASM_F.md) for more information.
+* Includes an Atari 800/XL/XE emulator in x86-64 assembly (no C), loaded by Forth (`atari.f`). It runs cartridges, XEX, ATR and CAS files. It uses the Atari ROMs if you supply them. If you do not supply them, it uses the free AltirraOS and Altirra BASIC ROMs from the repository. Two free games, Scorch and KRET - The Mole, are also in the repository. See [atari/README.md](atari/README.md).
+* Includes a Forth-based 64-bit x86-64 assembler (`asm.f`), loadable via `INCLUDE`, capable of assembling inline native words or standalone flat binaries executed via `CALL-NATIVE`. See [ASM_F.md](ASM_F.md) for more information. Also see below for new developments for assembly language.
 * Includes f64 BASIC V2, a Commodore 64 BASIC V2 interpreter written in Forth, with a C64 screen in VGA mode 13h. It runs the Thatcher program (`thatcher_c64.txt`). See [BASIC.md](BASIC.md).
 * While a Forth-based Commodore BASIC V2 interpreter is cool, why not emulate an entire C64? Yep, using CALL-NATIVE we have an emulated C64 running in f64OS! See [C64.md](C64.md).
-* Includes a Forth-based Z-Machine interpreter (v1-v5, v7-v8) for Interactive Fiction (IF) games (ex. Zork).
-* The ultimate upgrade. f64OS now self-hosts. I've made a targeted assembler, loader, and build/flash tool that lets you edit, rebuild, and flash a new version of the OS to disk from within the f64 REPL. (LOAD src/loader.f, LOAD-FILE src/build.f, BUILD-OS, FLASH-OS, REBOOT). The full (pre-XMAS-MODE) OS code has been ported to the f64OS assembler syntax in the /src directory.
-* NEW: f64OS now has a minimal TCP/IP stack. See [NET_F.md](NET_F.md) for additional detail* NEW: remote.f leverages the TCP/IP stack to provide TELNETD / NET-RECV / NET-SEND / HTTP-FETCH. See [REMOTE_F.md](REMOTE_F.md) for more information.
+* Includes a Forth-based Z-Machine interpreter (v1-v5, v7-v8) for Interactive Fiction (IF) games (ex., Zork).
+* f64OS now has a minimal TCP/IP stack. See [NET_F.md](NET_F.md) for additional detail.
+* remote.f leverages the TCP/IP stack to provide TELNETD / NET-RECV / NET-SEND / HTTP-FETCH. See [REMOTE_F.md](REMOTE_F.md) for more information.
+* NEW: The ultimate upgrade. f64OS now self-hosts. I've made a separate, targeted assembler, a loader, and a build/flash tool that lets you edit, rebuild, and flash a new version of the OS to disk from within the f64 REPL. (LOAD src/loader.f, LOAD-FILE src/build.f, BUILD-OS, FLASH-OS, REBOOT). The full (pre-XMAS-MODE) NASM kernel code has been ported to the f64OS assembler syntax in the /src directory.
