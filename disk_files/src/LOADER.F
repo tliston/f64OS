@@ -1,0 +1,48 @@
+DECIMAL
+0 VALUE LF-DEPTH
+0 VALUE LF-LBA
+0 VALUE LF-SIZE
+0 VALUE LF-SECTORS
+0 VALUE LF-BUF
+
+: _LOAD-FILE ( addr len -- )
+    ENTER-PATH-DIR NOT IF 2DROP EXIT THEN
+    DUP 0= IF 2DROP ORIG-CWD TO CWD-LBA ." File not found" CR EXIT THEN
+    FIND-ENTRY
+    ORIG-CWD TO CWD-LBA
+    ?DUP 0= IF
+        ." File not found" CR EXIT
+    THEN
+    DUP DE-DIR? IF
+        DROP ." Is a directory" CR EXIT
+    THEN
+    DUP DE-LBA TO LF-LBA
+    DE-SIZE TO LF-SIZE
+    LF-SIZE 65536 > IF
+        ." File too large" CR EXIT
+    THEN
+    LF-DEPTH 7 > IF
+        ." Include depth exceeded" CR EXIT
+    THEN
+    LF-SIZE 0= IF EXIT THEN
+    LF-SIZE 511 + 512 / TO LF-SECTORS
+    LF-DEPTH 65536 * 17825792 + TO LF-BUF
+    LF-SECTORS 0 DO
+        LF-LBA I +
+        LF-BUF I 512 * +
+        SECTOR@
+    LOOP
+    CURRKEY @ >R
+    BUFFTOP @ >R
+    1 +TO LF-DEPTH
+    LF-BUF CURRKEY !
+    LF-BUF LF-SIZE + BUFFTOP !
+    BEGIN SKIP-BUF-WS CURRKEY @ BUFFTOP @ < WHILE INTERPRET REPEAT
+    -1 +TO LF-DEPTH
+    R> BUFFTOP !
+    R> CURRKEY !
+;
+
+: LOAD-FILE ( "filename" -- )
+    WORD _LOAD-FILE
+;

@@ -22,7 +22,7 @@ import struct
 import sys
 
 IMAGE = 'os.bin'
-DIR_NAMES = ['doom', 'work']
+DIR_NAMES = ['doom', 'work', 'src']
 SUPER_LBA = 256
 ROOT_LBA = 257
 LEGACY_ROOT_LBA = 128

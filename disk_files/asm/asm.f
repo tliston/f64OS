@@ -73,8 +73,9 @@ VARIABLE ASM-TMP
 
 : BYTES, ( addr len -- )
     DUP 0> IF
-        DUP ASM-PC SWAP CMOVE
-        +TO ASM-PC DROP
+        DUP >R
+        XASM-PC SWAP CMOVE
+        R> +TO XASM-PC
     ELSE
         2DROP
     THEN
