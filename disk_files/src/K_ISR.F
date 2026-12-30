@@ -20,6 +20,7 @@ DECIMAL
     LBL: error_code_low    0 W,
     LBL: error_code_high   0 W,
     LBL: shift_state       0 B,
+    LBL: ctrl_state        0 B,
     LBL: use_arrows        0 B,
 
     LBL: int_message              S" Interrupt raised!"          LSTR,
@@ -245,6 +246,10 @@ DECIMAL
     RBX RCX 1 0 AL STB-X
     BL. INCB
     REF scan_ring_write_pos BL. STB-A
+    AL 29 CMPBI               \ 0x1D CTRL press
+    JE: .ctrl
+    AL 157 CMPBI              \ 0x9D CTRL release
+    JE: .unctrl
     AL 42 CMPBI               \ 0x2A LShift press
     JE: .shift
     AL 54 CMPBI               \ 0x36 RShift press
@@ -265,6 +270,16 @@ DECIMAL
     AL RBX RAX 1 0 LDB8-X
     AL AL TESTB
     JZ: .done
+    \ we have a key value now, but we need to decide if it is a CTRL character or not
+    REF ctrl_state 1 CMPB-AI
+    JNE: .write_to_buffer
+    AL 97 CMPBI              \ 'a'
+    JB: .done
+    AL 122 CMPBI             \ 'z'
+    JA: .done
+    AL 31 ANDBI
+    LBL: .write_to_buffer
+    \ write the ascii value into our ring buffer
     RBX RBX XOR.
     BL. REF ring_buffer_write_pos LDB8-A
     RCX REF ring_buffer MOVI-SYM
@@ -284,6 +299,12 @@ DECIMAL
     JMP: .done
     LBL: .unshift
     REF shift_state 0 STBI-A
+    JMP: .done
+    LBL: .ctrl
+    REF ctrl_state 1 STBI-A
+    JMP: .done
+    LBL: .unctrl
+    REF ctrl_state 0 STBI-A
     JMP: .done
 
     LBL: Store_mouse_byte

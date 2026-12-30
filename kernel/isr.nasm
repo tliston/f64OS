@@ -8,6 +8,7 @@ keyboard_scancode dq 0
 error_code_low dw 0
 error_code_high dw 0
 shift_state db 0
+ctrl_state db 0
 use_arrows db 0
 
 int_message dw 17
@@ -343,6 +344,10 @@ ISR_keyboard:
     inc bl
     mov [scan_ring_write_pos], bl
     ; check for left/right shift keys being pressed
+    cmp al, 0x1D
+    je ISR_keyboard.ctrl
+    cmp al, 0x9D
+    je ISR_keyboard.unctrl
     cmp al, 0x2A
     je ISR_keyboard.shift
     cmp al, 0x36
@@ -369,6 +374,15 @@ ISR_keyboard:
     ; if it's a zero, ignore it and leave (there are some ignored keys...)
     test al, al
     jz ISR_keyboard.done
+    ; we have a key value now, but we need to decide if it is a CTRL character or not
+    cmp byte [ctrl_state], 1
+    jne .write_to_buffer
+    cmp al, 0x61
+    jb .done
+    cmp al, 0x7A
+    ja .done
+    and al, 0x1F
+.write_to_buffer:
     ; write the ascii value into our ring buffer
     xor rbx, rbx
     mov bl, byte [ring_buffer_write_pos]
@@ -396,6 +410,12 @@ ISR_keyboard:
     ; if shift is released, we turn shift_state to "off" (0)
 .unshift:
     mov [shift_state], byte 0
+    jmp ISR_keyboard.done
+.ctrl:
+    mov [ctrl_state], byte 1
+    jmp ISR_keyboard.done
+.unctrl:
+    mov [ctrl_state], byte 0
     jmp ISR_keyboard.done
 
 Store_mouse_byte:

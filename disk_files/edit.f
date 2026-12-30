@@ -13,6 +13,11 @@ ED-MAX ALLOT CONSTANT ED-BUF
 ED-MAX ED-LINES + ALLOT CONSTANT ED-PACK-BUF
 16     ALLOT CONSTANT ED-FNAME
 
+\ Clipboard stuff...
+256 CONSTANT ED-CLIP-MAX
+ED-CLIP-MAX ED-COLS * ALLOT CONSTANT ED-CLIP
+0 VALUE ED-CLIP-N
+
 ROOT-LBA VALUE ED-DIR-LBA
 0 VALUE ED-FLEN
 0 VALUE ED-CX
@@ -21,6 +26,10 @@ ROOT-LBA VALUE ED-DIR-LBA
 0 VALUE ED-DIRTY
 0 VALUE ED-MSG-A
 0 VALUE ED-MSG-N
+0 VALUE ED-CLIP-CHAIN
+0 VALUE ED-MARK-ON
+0 VALUE ED-MARK-Y
+0 VALUE ED-ATTR
 
 : BLANK-MEM ( addr len -- )
     DUP 0> IF 0 DO 32 OVER I + C! LOOP THEN DROP
@@ -28,12 +37,23 @@ ROOT-LBA VALUE ED-DIR-LBA
 
 : ED-MSG ( addr len -- ) TO ED-MSG-N TO ED-MSG-A ;
 : ED-LINE ( y -- addr ) ED-COLS * ED-BUF + ;
+: ED-CLIP-LINE ( y -- addr ) ED-COLS * ED-CLIP + ;
 : ED-ADDR ( x y -- addr ) ED-LINE + ;
 
 : ED-CLEAR ( -- )
     ED-BUF ED-MAX BLANK-MEM
     0 TO ED-CX  0 TO ED-CY  0 TO ED-TOP  0 TO ED-DIRTY
     S" " ED-MSG
+    0 TO ED-MARK-ON
+    0 TO ED-CLIP-CHAIN
+;
+
+: ED-SEL-RANGE ( -- y1 y2 )
+    ED-MARK-Y ED-CY 2DUP > IF SWAP THEN
+;
+
+: ED-IN-SEL? ( y -- flag )
+    ED-SEL-RANGE 1+ WITHIN
 ;
 
 ( Length of line y excluding trailing spaces )
@@ -69,6 +89,9 @@ ROOT-LBA VALUE ED-DIR-LBA
 ;
 
 : ED-DRAW-STATUS ( -- )
+    ED-MARK-ON 0> IF
+        S" [Mark]" ED-MSG
+    THEN
     0 TO SB-X
     S"  f64Edit: " SB-TYPE
     ED-FLEN 0> IF ED-FNAME ED-FLEN SB-TYPE ELSE S" [No Name]" SB-TYPE THEN
@@ -84,11 +107,17 @@ ROOT-LBA VALUE ED-DIR-LBA
 ( Render 23 viewport rows to VGA Rows 1..23: 0xB8000 + 160 = 753824 )
 : ED-DRAW ( -- )
     23 0 DO
+        15 TO ED-ATTR
+        ED-MARK-ON 0<> IF
+            ED-TOP I + ED-IN-SEL? IF
+                112 TO ED-ATTR
+            THEN
+        THEN
         ED-TOP I + ED-LINE
         753824 I 160 * +
         80 0 DO
             OVER I + C@  OVER I 2 * + C!
-            15 OVER I 2 * + 1+ C!
+            ED-ATTR OVER I 2 * + 1+ C!
         LOOP
         2DROP
     LOOP
@@ -99,6 +128,18 @@ ROOT-LBA VALUE ED-DIR-LBA
 : ED-CLAMP-SCROLL ( -- )
     ED-CY ED-TOP < IF ED-CY TO ED-TOP THEN
     ED-CY ED-TOP 22 + > IF ED-CY 22 - TO ED-TOP THEN
+;
+
+( Shift lines y+1..ED-LINES-1 up into y..ED-LINES-2 )
+: ED-SHIFT-UP ( y -- )
+    DUP ED-LINES 1- < IF
+        ED-LINES 1- SWAP DO
+            I 1+ ED-LINE I ED-LINE ED-COLS CMOVE
+        LOOP
+    ELSE
+        DROP
+    THEN
+    ED-LINES 1- ED-LINE ED-COLS BLANK-MEM
 ;
 
 ( Shift lines y+1..ED-LINES-2 down to y+2..ED-LINES-1 )
@@ -115,16 +156,84 @@ ROOT-LBA VALUE ED-DIR-LBA
     THEN
 ;
 
-( Shift lines y+1..ED-LINES-1 up into y..ED-LINES-2 )
-: ED-SHIFT-UP ( y -- )
-    DUP ED-LINES 1- < IF
-        ED-LINES 1- SWAP DO
-            I 1+ ED-LINE I ED-LINE ED-COLS CMOVE
+( Shift y..ED-LINES-2 down to y+1..ED-LINES-1 )
+: ED-OPEN-LINE ( y -- )
+    DUP ED-LINES 1- SWAP -
+    DUP 0> IF
+        0 DO
+            ED-LINES 2 - I - ED-LINE
+            ED-LINES 1- I - ED-LINE
+            ED-COLS CMOVE
         LOOP
     ELSE
         DROP
     THEN
-    ED-LINES 1- ED-LINE ED-COLS BLANK-MEM
+    ED-LINE ED-COLS BLANK-MEM
+;
+
+: ED-COPY-LINE ( -- )
+    ED-CLIP-CHAIN 0= IF
+        0 TO ED-CLIP-N
+    THEN
+    ED-CLIP-N ED-CLIP-MAX < IF
+        1 TO ED-CLIP-CHAIN
+        ED-CY ED-LINE ED-CLIP-N ED-CLIP-LINE ED-COLS CMOVE
+        ED-CLIP-N 1+ TO ED-CLIP-N
+        S" [Copied]" ED-MSG
+    THEN
+;
+
+0 VALUE ED-SEL-N
+
+: ED-COPY ( -- )
+    ED-MARK-ON 0= IF
+        ED-COPY-LINE
+    ELSE
+        ED-SEL-RANGE
+        SWAP - 1+ ED-CLIP-MAX MIN TO ED-SEL-N
+        ED-SEL-N 0 DO
+            ED-SEL-RANGE DROP I + ED-LINE I ED-CLIP-LINE ED-COLS CMOVE
+        LOOP
+        ED-SEL-N TO ED-CLIP-N
+        S" [Copied]" ED-MSG
+        0 TO ED-CLIP-CHAIN
+        0 TO ED-MARK-ON
+    THEN
+;
+
+: ED-CUT-LINE ( -- )
+    ED-COPY-LINE
+    ED-CY ED-SHIFT-UP
+    1 TO ED-DIRTY
+    S" [Cut]" ED-MSG
+;
+
+: ED-CUT ( -- )
+    ED-MARK-ON 0= IF
+        ED-CUT-LINE
+    ELSE
+        ED-COPY
+        ED-CLIP-N 0 DO ED-SEL-RANGE DROP ED-SHIFT-UP LOOP
+        ED-SEL-RANGE DROP TO ED-CY
+        ED-CLAMP-SCROLL
+        1 TO ED-DIRTY
+        S" [Cut]" ED-MSG
+    THEN
+;
+
+: ED-PASTE ( -- )
+    ED-CLIP-N 0= IF
+        S" [Clip empty]" ED-MSG EXIT
+    THEN
+    ED-CLIP-N 0 DO
+        ED-CY I + ED-LINES < IF
+            ED-CY I + ED-OPEN-LINE
+            I ED-CLIP-LINE ED-CY I + ED-LINE ED-COLS CMOVE
+        THEN
+    LOOP
+    1 TO ED-DIRTY
+    ED-CLAMP-SCROLL
+    S" [Pasted]" ED-MSG
 ;
 
 : ED-INS-CH ( c -- )
@@ -274,7 +383,10 @@ ROOT-LBA VALUE ED-DIR-LBA
     CWD-LBA TO ORIG-CWD
     ED-DIR-LBA TO CWD-LBA
     ED-FNAME ED-FLEN FIND-ENTRY ?DUP IF
-        DUP DE-DIR? IF DROP S" [Err: Is Dir]" ED-MSG ORIG-CWD TO CWD-LBA EXIT THEN
+        DUP DE-DIR? IF
+            DROP S" [Err: Is Dir]"
+            ED-MSG ORIG-CWD TO CWD-LBA EXIT
+        THEN
         32 ZERO-MEM  SAVE-DIR
     THEN
     SV-LEN 511 + 512 /  DUP 0= IF DROP 1 THEN
@@ -315,50 +427,84 @@ ROOT-LBA VALUE ED-DIR-LBA
         KEY-RAW
         S" " ED-MSG
         DUP 27 = IF
-            DROP CLS
-            ." Exited. FE:resume SAVE:save EDIT-UNLOAD:unload" CR
-            EXIT
-        THEN
-        DUP 9 = IF
-            DROP 4 0 DO 32 ED-INS-CH LOOP
-        ELSE DUP 19 = IF
-            DROP ED-SAVE
-        ELSE DUP 128 = IF
-            DROP ED-CY 0> IF ED-CY 1- TO ED-CY ED-CLAMP-SCROLL THEN
-        ELSE DUP 129 = IF
-            DROP ED-CY ED-LINES 1- < IF ED-CY 1+ TO ED-CY ED-CLAMP-SCROLL THEN
-        ELSE DUP 130 = IF
             DROP
-            ED-CX 0> IF
-                ED-CX 1- TO ED-CX
-            ELSE ED-CY 0> IF
-                ED-CY 1- TO ED-CY
-                ED-CY ED-LLEN DUP 79 > IF DROP 79 THEN TO ED-CX
-                ED-CLAMP-SCROLL
-            THEN THEN
-        ELSE DUP 131 = IF
+            ED-MARK-ON 0= IF
+                CLS
+                ." Exited. FE:resume SAVE:save EDIT-UNLOAD:unload" CR
+                EXIT
+            ELSE
+                0 TO ED-MARK-ON
+                0 TO ED-CLIP-CHAIN
+            THEN
+        ELSE DUP 3 = IF          \ CTRL-C
+            DROP ED-COPY
+        ELSE DUP 24 = IF         \ CTRL-X
+            DROP ED-CUT
+        ELSE DUP 2 = IF          \ CTRL-B
             DROP
-            ED-CX 79 < IF
-                ED-CX 1+ TO ED-CX
-            ELSE ED-CY ED-LINES 1- < IF
-                0 TO ED-CX  ED-CY 1+ TO ED-CY  ED-CLAMP-SCROLL
-            THEN THEN
-        ELSE DUP 132 = IF
-            DROP ED-CY 22 > IF ED-CY 22 - TO ED-CY ELSE 0 TO ED-CY
-            THEN ED-CLAMP-SCROLL
-        ELSE DUP 133 = IF
-            DROP ED-CY 22 + DUP ED-LINES 1- > IF DROP ED-LINES 1-
-            THEN TO ED-CY ED-CLAMP-SCROLL
-        ELSE DUP 8 = OVER 127 = OR IF
-            DROP ED-BACKSPACE
-        ELSE DUP 10 = OVER 13 = OR IF
-            DROP ED-ENTER
-        ELSE DUP 32 127 WITHIN IF
-            ED-INS-CH
+            ED-MARK-ON 0> IF
+                0 TO ED-MARK-ON
+                0 TO ED-CLIP-CHAIN
+            ELSE
+                1 TO ED-MARK-ON
+            THEN
+            ED-CY TO ED-MARK-Y
         ELSE
-            DROP
-        THEN THEN THEN THEN THEN THEN THEN THEN THEN THEN THEN
-    AGAIN
+            0 TO ED-CLIP-CHAIN
+            DUP 22 = IF         \ CTRL-V
+                DROP ED-PASTE
+            ELSE DUP 9 = IF
+                DROP 4 0 DO 32 ED-INS-CH LOOP
+            ELSE DUP 19 = IF
+                DROP ED-SAVE
+            ELSE DUP 128 = IF
+                DROP ED-CY 0> IF
+                    ED-CY 1- TO ED-CY ED-CLAMP-SCROLL
+                THEN
+            ELSE DUP 129 = IF
+                DROP ED-CY ED-LINES 1- < IF
+                    ED-CY 1+ TO ED-CY ED-CLAMP-SCROLL
+                THEN
+            ELSE DUP 130 = IF
+                DROP
+                ED-CX 0> IF
+                    ED-CX 1- TO ED-CX
+                ELSE ED-CY 0> IF
+                    ED-CY 1- TO ED-CY
+                    ED-CY ED-LLEN DUP 79 > IF
+                        DROP 79
+                    THEN
+                    TO ED-CX
+                    ED-CLAMP-SCROLL
+                THEN THEN
+            ELSE DUP 131 = IF
+                DROP
+                ED-CX 79 < IF
+                    ED-CX 1+ TO ED-CX
+                ELSE ED-CY ED-LINES 1- < IF
+                    0 TO ED-CX  ED-CY 1+ TO ED-CY  ED-CLAMP-SCROLL
+                THEN THEN
+            ELSE DUP 132 = IF
+                DROP ED-CY 22 > IF
+                    ED-CY 22 - TO ED-CY ELSE 0 TO ED-CY
+                THEN
+                ED-CLAMP-SCROLL
+            ELSE DUP 133 = IF
+                DROP ED-CY 22 + DUP ED-LINES 1- > IF
+                    DROP ED-LINES 1-
+                THEN
+                TO ED-CY ED-CLAMP-SCROLL
+            ELSE DUP 8 = OVER 127 = OR IF
+                DROP ED-BACKSPACE
+            ELSE DUP 10 = OVER 13 = OR IF
+                DROP ED-ENTER
+            ELSE DUP 32 127 WITHIN IF
+                ED-INS-CH
+            ELSE
+                DROP
+            THEN THEN THEN THEN THEN THEN THEN THEN
+            THEN THEN THEN THEN THEN THEN THEN THEN
+        AGAIN
 ;
 
 : EDIT ( "filename" -- )
