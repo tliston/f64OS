@@ -2002,6 +2002,149 @@ ROOT-LBA VALUE CWD-LBA                 ( Current directory LBA )
     ORIG-CWD TO CWD-LBA
 ;
 
+0 VALUE CP-SRC-LBA
+0 VALUE CP-SIZE
+0 VALUE CP-SECS
+0 VALUE CP-DST-LBA
+0 VALUE CP-DE
+
+: CP ( "src" "dest" -- )
+    HAS-ARG? IF
+        WORD ENTER-PATH-DIR NOT IF 2DROP EXIT THEN
+        DUP 0= IF 2DROP ORIG-CWD TO CWD-LBA ." File not found" CR EXIT THEN
+        FIND-ENTRY
+        ORIG-CWD TO CWD-LBA
+        ?DUP 0= IF
+            ." File not found" CR EXIT
+        THEN
+        DUP DE-DIR? IF
+            DROP ." Is a directory" CR EXIT
+        THEN
+        DUP DE-LBA TO CP-SRC-LBA
+        DE-SIZE TO CP-SIZE
+        HAS-ARG? IF
+            WORD ENTER-PATH-DIR NOT IF 2DROP EXIT THEN
+            DUP 0= IF 2DROP ORIG-CWD to CWD-LBA ." Invalid name" CR EXIT THEN
+            DUP 16 > IF DROP 16 THEN
+            TO MK-LEN
+            MK-NAME-BUF MK-LEN CMOVE
+            MK-NAME-BUF MK-LEN FIND-ENTRY ?DUP IF
+                DUP DE-DIR? IF
+                    DROP ." Is a directory" CR ORIG-CWD TO CWD-LBA EXIT
+                THEN
+                32 ZERO-MEM
+                SAVE-DIR
+            THEN
+            CP-SIZE 511 + 512 / DUP 0= IF
+                DROP 1
+            THEN
+            DUP TO CP-SECS
+            ALLOC-SECTORS TO CP-DST-LBA
+            FREE-ENTRY ?DUP 0= IF
+                ." Directory full" CR ORIG-CWD TO CWD-LBA EXIT
+            THEN
+            TO CP-DE
+            CP-SECS 0 DO
+                CP-SRC-LBA I + SEC-BUF SECTOR@
+                CP-DST-LBA I + SEC-BUF SECTOR!
+            LOOP
+            MK-NAME-BUF MK-LEN CP-DE DE-SET-NAME
+            CP-DST-LBA CP-DE 16 + !
+            CP-SIZE CP-DE 24 + !
+            SAVE-DIR
+            ORIG-CWD TO CWD-LBA
+        ELSE
+            ." Usage: CP <src> <dst>" CR EXIT
+        THEN
+    ELSE
+        ." Usage: CP <src> <dst>" CR EXIT
+    THEN
+;
+
+0 VALUE MV-SRC-DIR
+0 VALUE MV-DST-DIR
+0 VALUE MV-SRC-OFF
+0 VALUE MV-LBA
+0 VALUE MV-SIZE
+0 VALUE MV-ISDIR
+0 VALUE MV-DE
+
+: MV-WRITE-DE ( de -- )
+    TO MV-DE
+    MK-NAME-BUF MK-LEN MV-DE DE-SET-NAME
+    MV-ISDIR IF MV-DE C@ 128 OR MV-DE C! THEN
+    MV-LBA MV-DE 16 + !
+    MV-SIZE MV-DE 24 + !
+    SAVE-DIR
+;
+
+: MV ( "src" "dst" -- )
+    HAS-ARG? NOT IF ." Usage: MV <src> <dst>" CR EXIT THEN
+    WORD ENTER-PATH-DIR NOT IF 2DROP EXIT THEN
+    DUP 0= IF 2DROP ORIG-CWD TO CWD-LBA ." File not found" CR EXIT THEN
+    CWD-LBA TO MV-SRC-DIR
+    FIND-ENTRY
+    ORIG-CWD TO CWD-LBA
+    ?DUP 0= IF ." File not found" CR EXIT THEN
+    DUP DE-DIR? TO MV-ISDIR
+    MV-ISDIR IF
+        DUP C@ 127 AND 46 = OVER 1+ C@ 46 = AND OVER 2 + C@ 0= AND IF
+            DROP ." Cannot move .." CR EXIT
+        THEN
+    THEN
+    DUP DE-LBA TO MV-LBA
+    DUP DE-SIZE TO MV-SIZE
+    DIR-BUF - TO MV-SRC-OFF
+
+    HAS-ARG? NOT IF ." Usage: MV <src> <dst>" CR EXIT THEN
+    WORD ENTER-PATH-DIR NOT IF 2DROP EXIT THEN
+    DUP 0= IF 2DROP ORIG-CWD TO CWD-LBA ." Invalid name" CR EXIT THEN
+    DUP 16 > IF DROP 16 THEN
+    TO MK-LEN
+    MK-NAME-BUF MK-LEN CMOVE
+    CWD-LBA TO MV-DST-DIR
+
+    MV-ISDIR MV-DST-DIR MV-LBA = AND IF
+        ." Cannot move dir into itself" CR ORIG-CWD TO CWD-LBA EXIT
+    THEN
+
+    MK-NAME-BUF MK-LEN FIND-ENTRY ?DUP IF
+        DUP DIR-BUF - MV-SRC-OFF =  MV-DST-DIR MV-SRC-DIR = AND IF
+            DROP ORIG-CWD TO CWD-LBA EXIT
+        THEN
+        DUP DE-DIR? IF
+            DROP ." Is a directory" CR ORIG-CWD TO CWD-LBA EXIT
+        THEN
+        MV-ISDIR IF
+            DROP ." Already exists" CR ORIG-CWD TO CWD-LBA EXIT
+        THEN
+        32 ZERO-MEM
+        SAVE-DIR
+    THEN
+
+    MV-SRC-DIR MV-DST-DIR = IF
+        DIR-BUF MV-SRC-OFF + MV-WRITE-DE
+        ORIG-CWD TO CWD-LBA EXIT
+    THEN
+
+    FREE-ENTRY ?DUP 0= IF
+        ." Directory full" CR ORIG-CWD TO CWD-LBA EXIT
+    THEN
+    MV-WRITE-DE
+
+    MV-ISDIR IF
+        MV-LBA SEC-BUF SECTOR@
+        MV-DST-DIR SEC-BUF 16 + !
+        MV-LBA SEC-BUF SECTOR!
+    THEN
+
+    MV-SRC-DIR TO CWD-LBA
+    LOAD-DIR
+    DIR-BUF MV-SRC-OFF + 32 ZERO-MEM
+    SAVE-DIR
+    ORIG-CWD TO CWD-LBA
+;
+
 : DE-PRINT-NAME ( de -- )
     16 0 DO
         DUP I + C@
