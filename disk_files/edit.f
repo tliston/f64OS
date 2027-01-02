@@ -236,6 +236,115 @@ ROOT-LBA VALUE ED-DIR-LBA
     S" [Pasted]" ED-MSG
 ;
 
+0 VALUE ED-FIND-N
+40 ALLOT CONSTANT ED-FIND-BUF
+0 VALUE ED-PR-N
+40 ALLOT CONSTANT ED-PR-BUF
+
+: ED-PROMPT ( prompt-a primpt-n -- len )
+    0 TO ED-PR-N
+    BEGIN
+    2DUP
+    0 TO SB-X
+    SB-TYPE
+    ED-PR-N 0> IF
+        ED-PR-BUF ED-PR-N SB-TYPE
+    THEN
+    SB-X
+    BEGIN SB-X 80 < WHILE 32 SB-EMIT REPEAT
+    24 AT-XY
+    KEY-RAW
+    DUP 27 = IF
+        DROP
+        2DROP -1 EXIT
+    ELSE DUP 10 = OVER 13 = OR IF
+        DROP
+        2DROP ED-PR-N EXIT
+    ELSE DUP 8 = OVER 127 = OR IF
+        DROP
+        ED-PR-N 0> IF
+            ED-PR-N 1- TO ED-PR-N
+        THEN
+    ELSE DUP 32 127 WITHIN IF
+        ED-PR-N 40 < IF
+            ED-PR-BUF ED-PR-N + C!
+            ED-PR-N 1+ TO ED-PR-N
+        ELSE
+            DROP
+        THEN
+    ELSE
+        DROP
+    THEN THEN THEN THEN
+    AGAIN
+;
+
+: ED-MATCH-AT? ( x y -- flag )
+    ED-FIND-N 0= IF
+        2DROP FALSE EXIT
+    THEN
+    OVER ED-FIND-N + ED-COLS > IF
+        2DROP
+        FALSE EXIT
+    THEN
+    ED-ADDR
+    ED-FIND-N 0 DO
+        DUP I + C@ UPPER ED-FIND-BUF I + C@ UPPER <> IF
+            DROP FALSE UNLOOP EXIT
+        THEN
+    LOOP
+    DROP TRUE
+;
+
+0 VALUE ED-FIND-MATCH-LINE
+
+: ED-FIND-IN-LINE ( start-x y -- match-x | -1 )
+    DUP TO ED-FIND-MATCH-LINE    ( start-x y )
+    ED-LLEN ED-FIND-N -          ( start-x max-x )
+    BEGIN
+        2DUP <=                  ( x max-x flag )
+    WHILE
+        OVER ED-FIND-MATCH-LINE  ( x max-x x y )
+        ED-MATCH-AT? IF          ( x max-x )
+            DROP EXIT            ( x )
+        ELSE
+            SWAP 1+ SWAP         ( x+1 max-x )
+        THEN
+    REPEAT
+    2DROP -1                     ( -1 )
+;
+
+: ED-FIND-NEXT ( -- )
+    ED-FIND-N 0= IF
+        S" [No search]" ED-MSG EXIT
+    THEN
+    ED-CX 1+ ED-CY ED-FIND-IN-LINE
+    DUP 0>= IF
+        TO ED-CX ED-CLAMP-SCROLL S" [Found]" ED-MSG EXIT
+    THEN
+    DROP
+    ED-CY 1+
+    BEGIN
+        DUP ED-LINES < WHILE
+        0 OVER ED-FIND-IN-LINE
+        DUP 0>= IF
+            TO ED-CX TO ED-CY ED-CLAMP-SCROLL S" [Found]" ED-MSG EXIT
+        THEN
+        DROP 1+
+    REPEAT
+    DROP
+    0
+    BEGIN
+        DUP ED-CY <= WHILE
+        0 OVER ED-FIND-IN-LINE
+        DUP 0>= IF
+            TO ED-CX TO ED-CY ED-CLAMP-SCROLL S" [Wrapped]" ED-MSG EXIT
+        THEN
+        DROP 1+
+    REPEAT
+    DROP
+    S" [Not Found]" ED-MSG
+;
+
 : ED-INS-CH ( c -- )
     79 ED-CX > IF
         79 ED-CX - 0 DO
@@ -246,6 +355,37 @@ ROOT-LBA VALUE ED-DIR-LBA
     ED-CX ED-CY ED-ADDR C!
     1 TO ED-DIRTY
     ED-CX 79 < IF ED-CX 1+ TO ED-CX THEN
+;
+
+: ED-FIND ( -- )
+    S" Find:" ED-PROMPT
+    DUP 0< IF DROP EXIT THEN
+    DUP 0> IF
+        DUP TO ED-FIND-N
+        ED-PR-BUF ED-FIND-BUF ROT CMOVE
+    ELSE
+        DROP
+    THEN
+    ED-FIND-NEXT
+;
+
+: ED-GOTO-LINE ( -- )
+    S" Goto line: " ED-PROMPT
+    DUP 1 < IF DROP EXIT THEN
+    0 SWAP
+    0 DO
+        ED-PR-BUF I + C@
+        DUP 48 58 WITHIN IF
+            48 - SWAP 10 * +
+        ELSE
+            DROP
+        THEN
+    LOOP
+    DUP 1 < IF DROP 1 THEN
+    DUP ED-LINES > IF DROP ED-LINES THEN
+    1- TO ED-CY
+    0 TO ED-CX
+    ED-CLAMP-SCROLL
 ;
 
 0 VALUE BS-PLEN
@@ -361,8 +501,12 @@ ROOT-LBA VALUE ED-DIR-LBA
 ;
 
 ( Pack ED-BUF into ED-PACK-BUF and write to ForthFS )
-0 VALUE SV-LAST   0 VALUE SV-LEN   0 VALUE SV-LL
-0 VALUE SV-SECS   0 VALUE SV-LBA   0 VALUE SV-DE
+0 VALUE SV-LAST
+0 VALUE SV-LEN
+0 VALUE SV-LL
+0 VALUE SV-SECS
+0 VALUE SV-LBA
+0 VALUE SV-DE
 
 : ED-SAVE ( -- )
     ED-FLEN 0= IF S" [No Filename!]" ED-MSG EXIT THEN
@@ -453,6 +597,12 @@ ROOT-LBA VALUE ED-DIR-LBA
             0 TO ED-CLIP-CHAIN
             DUP 22 = IF         \ CTRL-V
                 DROP ED-PASTE
+            ELSE DUP 6 = IF     \ CTRL-F
+                DROP ED-FIND
+            ELSE DUP 14 = IF    \ CTRL-G
+                DROP ED-FIND-NEXT
+            ELSE DUP 7 = IF
+                DROP ED-GOTO-LINE
             ELSE DUP 9 = IF
                 DROP 4 0 DO 32 ED-INS-CH LOOP
             ELSE DUP 19 = IF
@@ -502,8 +652,10 @@ ROOT-LBA VALUE ED-DIR-LBA
                 ED-INS-CH
             ELSE
                 DROP
-            THEN THEN THEN THEN THEN THEN THEN THEN
-            THEN THEN THEN THEN THEN THEN THEN THEN
+            THEN THEN THEN THEN THEN
+            THEN THEN THEN THEN THEN
+            THEN THEN THEN THEN THEN
+            THEN THEN THEN THEN
         AGAIN
 ;
 
